@@ -3,6 +3,7 @@ import express from "express";
 import { pool } from "./db.js";
 import { redis } from "./redis.js";
 import authRoutes from "./routes/auth.js";
+import destinationRoutes from "./routes/destinations.js";
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
@@ -10,6 +11,7 @@ const PORT = Number(process.env.PORT || 5000);
 app.use(express.json({ limit: "100kb" }));
 
 app.use("/api/auth", authRoutes);
+app.use("/api/destinations", destinationRoutes);
 
 app.get("/health", async (_req, res) => {
   try {
