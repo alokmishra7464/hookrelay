@@ -28,6 +28,18 @@ router.post("/", async (req, res) => {
     return;
   }
 
+  const payloadSize = Buffer.byteLength(
+    JSON.stringify(payload),
+    "utf8"
+  );
+
+  if (payloadSize > 64 * 1024) {
+    res.status(413).json({
+      message: "Payload must not exceed 64KB"
+    });
+    return;
+  }
+
   try {
     const result = await pool.query(
       `INSERT INTO deliveries (user_id, destination_id, payload)

@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import SendEvent from "./SendEvent";

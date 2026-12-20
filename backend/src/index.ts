@@ -5,6 +5,7 @@ import { redis } from "./redis.js";
 import authRoutes from "./routes/auth.js";
 import destinationRoutes from "./routes/destinations.js";
 import deliveryRoutes from "./routes/deliveries.js";
+import { deliveryQueue } from "./queue.js";
 
 const app = express();
 const PORT = Number(process.env.PORT || 5000);
@@ -35,6 +36,27 @@ app.get("/health", async (_req, res) => {
   }
 });
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`HookRelay running on port ${PORT}`);
 });
+
+async function shutdown() {
+  console.log("Shutting down API...");
+
+  server.close(async () => {
+    try {
+      await deliveryQueue.close();
+      await redis.quit();
+      await pool.end();
+
+      console.log("API shut down cleanly.");
+      process.exit(0);
+    } catch (error) {
+      console.error("API shutdown failed:", error);
+      process.exit(1);
+    }
+  });
+}
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);

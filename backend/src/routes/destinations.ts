@@ -24,22 +24,24 @@ router.post("/", async (req, res) => {
     return;
   }
 
-  let destinationUrl: URL;
+  let parsedUrl: URL;
 
   try {
-    destinationUrl = new URL(url);
-
-    if (
-      destinationUrl.protocol !== "https:" ||
-      destinationUrl.username ||
-      destinationUrl.password ||
-      destinationUrl.hash
-    ) {
-      throw new Error("Invalid destination URL");
-    }
+    parsedUrl = new URL(url);
   } catch {
+    res.status(400).json({ message: "Invalid destination URL" });
+    return;
+  }
+
+  if (
+    parsedUrl.protocol !== "https:" ||
+    (parsedUrl.port !== "" && parsedUrl.port !== "443") ||
+    parsedUrl.username ||
+    parsedUrl.password ||
+    parsedUrl.hash
+  ) {
     res.status(400).json({
-      message: "A valid HTTPS URL without credentials or fragments is required"
+      message: "Destination must use HTTPS on port 443 without credentials or fragments"
     });
     return;
   }
@@ -49,7 +51,7 @@ router.post("/", async (req, res) => {
       `INSERT INTO destinations (user_id, name, url)
        VALUES ($1, $2, $3)
        RETURNING id, name, url, created_at`,
-      [userId, name.trim(), destinationUrl.href]
+      [userId, name.trim(), parsedUrl.href]
     );
 
     res.status(201).json(result.rows[0]);

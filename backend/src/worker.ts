@@ -3,6 +3,7 @@ import { Worker, UnrecoverableError } from "bullmq";
 import { Redis } from "ioredis";
 import { pool } from "./db.js";
 import { sendWebhook } from "./security.js";
+import { deliveryQueue } from "./queue.js";
 
 const connection = new Redis(process.env.REDIS_URL!, {
   maxRetriesPerRequest: null
@@ -141,4 +142,68 @@ worker.on("error", (error) => {
   console.error("Worker error:", error.message);
 });
 
+async function reconcilePendingDeliveries() {
+  try {
+    const result = await pool.query(
+      `SELECT id
+       FROM deliveries
+       WHERE status IN ('pending', 'retrying', 'processing')
+       ORDER BY created_at ASC
+       LIMIT 100`
+    );
+
+    for (const delivery of result.rows) {
+      const existing = await deliveryQueue.getJob(delivery.id);
+
+      if (existing) {
+        const state = await existing.getState();
+
+        // Active and waiting jobs are already being handled.
+        if (!["failed", "completed"].includes(state)) {
+          continue;
+        }
+
+        // Recover a job that ended without reaching
+        // a terminal database state.
+        await existing.remove();
+      }
+
+      await deliveryQueue.add(
+        "send-webhook",
+        { deliveryId: delivery.id },
+        { jobId: delivery.id }
+      );
+    }
+  } catch (error) {
+    console.error("Queue reconciliation failed:", error);
+  }
+}
+
+// Run once when the worker starts.
+void reconcilePendingDeliveries();
+
+// Check periodically for missing jobs.
+setInterval(() => {
+  void reconcilePendingDeliveries();
+}, 30_000);
+
 console.log("HookRelay worker started");
+
+async function shutdown() {
+  console.log("Shutting down worker...");
+
+  try {
+    await worker.close();
+    await connection.quit();
+    await pool.end();
+
+    console.log("Worker shut down cleanly.");
+    process.exit(0);
+  } catch (error) {
+    console.error("Worker shutdown failed:", error);
+    process.exit(1);
+  }
+}
+
+process.on("SIGINT", shutdown);
+process.on("SIGTERM", shutdown);
