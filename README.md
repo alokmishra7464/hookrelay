@@ -5,6 +5,12 @@ A webhook delivery platform built to reliably send events to external HTTP endpo
 **Live Demo:** https://hookrelay-frontend.onrender.com  
 **Backend API:** https://hookrelay-api-jhsw.onrender.com
 
+## Dashboard Preview
+
+![HookRelay Dashboard - Overview](<dashboard 1.png>)
+
+![HookRelay Dashboard - Deliveries](<dashboard 2.png>)
+
 ## Features
 
 - **Authentication:** Secure user registration and login using JWT and bcrypt.
